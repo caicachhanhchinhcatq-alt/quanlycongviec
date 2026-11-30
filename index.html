@@ -173,10 +173,14 @@ input[type=date],input[type=month]{cursor:pointer}
    <label class="lb">Cấp hay dùng (hiện đầu danh sách chọn)</label><div id="sf" class="chips"></div><select id="sa" onchange="favAdd(this.value);this.value=''"></select>
    <label class="lb">Sản phẩm hay dùng (mỗi dòng một mục, hiện thành nút khi thêm việc)</label><textarea id="sp" rows="5"></textarea>
    <button onclick="saveKd()" style="margin-top:8px">Lưu mặc định</button> <span id="kmsg"></span></div>
+  <div id="asg" class="card hide"><h3>Phân công việc theo lĩnh vực</h3>
+   <p style="font-size:13px;color:var(--mu);margin:0 0 8px">AI dùng bảng này để gợi ý người thực hiện khi thêm việc. Chỉ đội trưởng và đội phó sửa được. Mỗi lĩnh vực tick một hoặc nhiều người; khi thêm việc, người được AI gợi ý đầu tiên sẽ được chọn sẵn và đội trưởng/đội phó vẫn đổi được trước khi giao.</p>
+   <div id="asgl"></div>
+   <button class="g s" onclick="asgAdd()">＋ Thêm lĩnh vực</button> <button class="s" onclick="asgSave()">Lưu phân công</button> <span id="amsg"></span></div>
   <div id="gm" class="card hide"><h3>AI Gemini (gợi ý việc từ ảnh công văn)</h3>
    <input id="gk" type="password" placeholder="API key Gemini"><label class="lb">Phiên bản AI</label><select id="gs" onchange="gmChg()"></select><input id="gn" class="hide" placeholder="Nhập tên model, VD: gemini-3.5-flash-lite">
    <button onclick="saveGem()">Lưu</button> <span id="gmsg"></span>
-   <p style="font-size:12px;color:var(--mu);margin:8px 0 0">Key dùng chung cho cả đội. Nên giới hạn key theo tên miền trang web trong Google Cloud. Không dùng cho văn bản mật: ảnh được gửi tới Google để xử lý. Mỗi model có hạn mức lượt/ngày riêng (xem tại AI Studio, mục Giới hạn lưu lượng). Khi model đang chọn hết lượt, app tự chuyển sang model kế tiếp trong danh sách.</p></div>
+   <p style="font-size:12px;color:var(--mu);margin:8px 0 0">Key dùng chung cho cả đội. Nên giới hạn key theo tên miền trang web trong Google Cloud. Không dùng cho văn bản mật: ảnh được gửi tới Google để xử lý. Khi gợi ý việc, tên các việc đã có của đội (không kèm kết quả) cũng được gửi kèm để AI đối chiếu. Mỗi model có hạn mức lượt/ngày riêng (xem tại AI Studio, mục Giới hạn lưu lượng). Khi model đang chọn hết lượt, app tự chuyển sang model kế tiếp trong danh sách.</p></div>
   <div id="lead" class="card hide"><h3>Tạo tài khoản thành viên</h3>
    <div class="row"><input id="nu" placeholder="Tên đăng nhập"><input id="nn" placeholder="Họ tên"><input id="np" placeholder="Mật khẩu ban đầu">
    <select id="nr"><option value="canbo">Cán bộ</option><option value="doipho">Đội phó</option><option value="doitruong">Đội trưởng</option></select></div>
@@ -379,11 +383,50 @@ async function gemJson(imgs,prompt,max,lvl){
    ["gh1","gh2"].forEach(i=>$(i).textContent="Model AI: "+gmName(m)+(m===sel?"":` (tự chuyển vì ${gmName(sel)} không dùng được)`));return o}
   catch(e){if(![404,429,500,503].includes(e.st))throw e;er.push(e)} }
  throw er.every(e=>e.day)?new Error(`Đã hết lượt AI trong ngày ở cả ${chain.length} model. Hạn mức đặt lại lúc 0 giờ giờ Thái Bình Dương (khoảng 14-15 giờ chiều ở Việt Nam). Nhập tay hoặc thử lại sau.`):er[0] }
+/* ===== Phân công theo lĩnh vực + đối chiếu việc đã có ===== */
+let asgR=null, asgD=null, asgReady=false;
+const DEFA=[{t:"Cải cách hành chính",n:["Khánh","Nhã"]},{t:"Theo dõi thi hành pháp luật, dân chủ ở cơ sở, bồi thường của Nhà nước",n:["Đàn","Quảng"]},{t:"Quản lý khoa học, phổ biến giáo dục pháp luật",n:["Giang"]},{t:"Lịch sử",n:["Nguyên"]}],
+ nz=x=>String(x||"").normalize("NFC").trim().toLowerCase(),
+ uByN=n=>users.filter(u=>nz(u.name).split(/\s+/).pop()===nz(n)),
+ asgEff=()=>asgR||DEFA.map(r=>({t:r.t,u:r.n.flatMap(n=>uByN(n).map(u=>u.id))}));
+function asgInit(){if(!asgReady||!users.length)return;if(!asgD)asgD=asgEff().map(r=>({t:r.t,u:[...r.u]}));asgRender()}
+function asgRender(){if(!isLead()||!asgD)return;
+ $("asgl").innerHTML=asgD.map((r,i)=>`<div class="wi"><div class="row"><input style="flex:1" placeholder="Lĩnh vực / loại việc" value="${esc(r.t)}" oninput="asgD[${i}].t=this.value"><button class="d" onclick="asgDel(${i})">Xóa</button></div><div class="chips">${users.map(u=>`<label class="tag" style="cursor:pointer;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" style="width:auto;margin:0" ${r.u.includes(u.id)?"checked":""} onchange="asgTog(${i},'${u.id}',this.checked)">${esc(u.name)}</label>`).join("")}</div></div>`).join("")||"<small>Chưa có lĩnh vực nào.</small>"}
+function asgTog(i,id,on){const u=asgD[i].u,k=u.indexOf(id);if(on&&k<0)u.push(id);if(!on&&k>=0)u.splice(k,1)}
+const asgAdd=()=>{asgD.push({t:"",u:[]});asgRender()}, asgDel=i=>{asgD.splice(i,1);asgRender()};
+async function asgSave(){const m=$("amsg");if(!isLead())return;
+ const rules=asgD.map(r=>({t:r.t.trim(),u:r.u})).filter(r=>r.t);
+ try{await db.collection("config").doc("assign").set({rules});asgR=rules;asgD=rules.map(r=>({t:r.t,u:[...r.u]}));asgRender();m.className="ok";m.textContent="Đã lưu."}
+ catch(e){m.className="";m.textContent="Chưa lưu được: "+e.message+" (kiểm tra Firestore rules cho config/assign)"}}
+function aiCtx(){
+ const ix=id=>users.findIndex(u=>u.id===id),
+  hist=[...tasks].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,400),
+  rl=asgEff().map(r=>({t:r.t,k:r.u.map(ix).filter(i=>i>=0)})).filter(r=>r.t&&r.k.length);
+ return{hist,txt:`DANH SÁCH THÀNH VIÊN ĐỘI (số|họ tên):
+${users.map((u,i)=>i+"|"+u.name).join("\n")}
+
+QUY TẮC PHÂN CÔNG THEO LĨNH VỰC (do đội trưởng, đội phó đặt):
+${rl.length?rl.map(r=>"- "+r.t+" → thành viên số "+r.k.join(", ")).join("\n"):"(chưa có quy tắc)"}
+
+DANH SÁCH VIỆC ĐÃ CÓ CỦA ĐỘI (số|tên việc), mới nhất trước:
+${hist.length?hist.map((t,i)=>i+"|"+String(t.title||"").slice(0,110)).join("\n"):"(chưa có việc nào)"}
+
+Quy tắc "prev": mảng các SỐ trong DANH SÁCH VIỆC ĐÃ CÓ, tối đa 3 việc cùng nội dung hoặc cùng loại với nhiệm vụ này (kể cả các kỳ báo cáo trước), mới nhất trước; [] nếu chưa từng có. Chỉ dùng số có trong danh sách, không bịa.
+Quy tắc "dup": true nếu một việc trong "prev" chính là đúng nhiệm vụ này (cùng nội dung, cùng kỳ hoặc thời hạn, tức là đã được giao rồi); false nếu chỉ là việc cùng loại ở kỳ khác hoặc chưa có.
+Quy tắc "assign": mảng 1 đến 2 SỐ thành viên phù hợp nhất theo QUY TẮC PHÂN CÔNG ở trên; [] nếu nhiệm vụ không khớp lĩnh vực nào.
+Quy tắc "why": tối đa 100 ký tự, nêu lĩnh vực đã khớp; chuỗi rỗng nếu assign rỗng.`}}
+const sgExtra=(x,i)=>{
+ const fs='style="font-size:12px;margin-top:6px"',
+  pv=x.pv.length?`<div class="hint" ${fs}>${x.dup?"⚠️ <b>Có thể đã được giao rồi.</b> ":""}🔁 Đã có trước đây (${x.pv.length}):${x.pv.map(t=>`<br>• <b>${esc(t.title)}</b> — ${esc(name(t.assignee))} · ${ST[t.status||0]}${t.due?" · hạn "+vn(t.due):""}<br>&nbsp;&nbsp;Kết quả: ${t.result?esc(String(t.result).slice(0,200)):(t.status==2?"chưa ghi kết quả":"chưa có")}`).join("")}</div>`:`<div class="hint" ${fs}>🆕 Chưa thấy việc tương tự trong hệ thống.</div>`,
+  nm=x.as.map(id=>esc(name(id))).join(" / "),why=x.why?" — "+esc(x.why):"";
+ return pv+(isLead()?`<div ${fs}>Giao cho: <select data-a="${i}" style="width:auto;margin:0;padding:4px 6px">${users.map(u=>`<option value="${u.id}" ${u.id===(x.as[0]||me.uid)?"selected":""}>${esc(u.name)}</option>`).join("")}</select> <small>${nm?"Gợi ý: <b>"+nm+"</b>"+why:"Chưa khớp quy tắc phân công"}</small></div>`
+  :`<div class="hint" ${fs}>${nm?"Gợi ý người thực hiện: <b>"+nm+"</b>"+why+". Đội trưởng/đội phó sẽ phân công.":"Chưa khớp quy tắc phân công."}</div>`)};
+const asgOf=i=>{const e=isLead()&&document.querySelector('#sg select[data-a="'+i+'"]');return e&&users.some(u=>u.id===e.value)?e.value:me.uid};
 async function scanDoc(){
  const g=$("sg"); g.classList.remove("hide");
  if(!gem.key){g.textContent="Chưa có API key Gemini. Nhờ đội trưởng hoặc đội phó nhập ở tab Cài đặt.";return}
  g.textContent="⏳ AI đang đọc "+pics.length+" ảnh...";
- const prompt=`Các ảnh đính kèm là các trang, theo thứ tự, của CÙNG MỘT văn bản hành chính Việt Nam (công văn, kế hoạch, quyết định, thông báo...). Hãy đọc toàn bộ rồi đề xuất các nhiệm vụ mà đơn vị nhận văn bản (đội công tác cấp cơ sở) phải thực hiện. Hôm nay là ${dayStr(0)}.
+ const ctx=aiCtx(),prompt=`Các ảnh đính kèm là các trang, theo thứ tự, của CÙNG MỘT văn bản hành chính Việt Nam (công văn, kế hoạch, quyết định, thông báo...). Hãy đọc toàn bộ rồi đề xuất các nhiệm vụ mà đơn vị nhận văn bản (đội công tác cấp cơ sở) phải thực hiện. Hôm nay là ${dayStr(0)}.
 
 Quy tắc ghi "title":
 - Ngắn gọn, tối đa 90 ký tự, bắt đầu bằng động từ hành chính phù hợp với yêu cầu của văn bản, ví dụ: "Xây dựng báo cáo ...", "Lập tờ trình ...", "Soạn thảo công văn ...", "Gửi báo cáo ... về ...", "Thống kê, tổng hợp ...", "Rà soát ...", "Tham mưu ...", "Triển khai ...", "Tổ chức ...", "Chuẩn bị ...", "Đôn đốc ...".
@@ -393,14 +436,17 @@ Quy tắc "desc": 1 đến 3 câu gồm số và ký hiệu văn bản, ngày ba
 Quy tắc "due": dạng YYYY-MM-DD. Nếu văn bản nêu hạn cụ thể (ví dụ "trước ngày 20/11/2026") thì dùng ngày đó. Nếu chỉ nêu tương đối (ví dụ "trong 05 ngày làm việc kể từ ngày nhận") mà không đủ căn cứ để tính thì để chuỗi rỗng. Không bịa thông tin không có trong văn bản.
 Quy tắc "prod" (sản phẩm đầu ra cụ thể đơn vị phải hoàn thành): ngắn gọn, tối đa 80 ký tự, dạng "Báo cáo của Đội gửi Phòng PV01", "Kế hoạch của ...", "Tờ trình ...". Không bịa nơi nhận nếu văn bản không nêu.
 Quy tắc "level" (mã cấp giao nhiệm vụ, căn cứ cơ quan ban hành văn bản): "2.2" nếu của Đảng ủy Công an Trung ương hoặc lãnh đạo Bộ Công an; "2.3" nếu của Tỉnh ủy, Hội đồng nhân dân, Ủy ban nhân dân tỉnh hoặc cấp ủy, chính quyền cấp tỉnh; "2.4" nếu của Công an tỉnh hoặc các Cục; "2.5" nếu của một phòng hoặc cấp ủy, chính quyền cấp xã; "2.6" nếu của Công an cấp xã hoặc cấp đội; chuỗi rỗng nếu không xác định được.
-Chỉ trả về JSON là một mảng các đối tượng {"title","desc","due","prod","level"}.`;
+${ctx.txt}
+
+Chỉ trả về JSON là một mảng các đối tượng {"title","desc","due","prod","level","prev","dup","assign","why"}.`;
  try{
-  sug=await gemJson(pics,prompt,4096,"low"); if(!Array.isArray(sug))sug=[];
-  g.innerHTML=sug.length?sug.map((x,i)=>`<label class="sgi"><input type="checkbox" checked data-i="${i}" style="width:auto"><div><b style="font-size:15px">${esc(x.title)}</b><br><small>Hạn: <b>${vn(x.due)||"không nêu"}</b></small><br><small>${esc(x.desc)}</small>${x.prod?`<br><small>Sản phẩm: <b>${esc(x.prod)}</b></small>`:""}<br><small>Cấp giao: <b>${LVM[x.level]?lvLabel(x.level)+" ("+LVM[x.level][2]+"đ)":"mặc định "+kd().level}</b></small></div></label>`).join("")+'<button style="margin-top:8px" onclick="addSug()">＋ Thêm các việc đã chọn (giao cho tôi)</button>':"AI không tìm thấy nhiệm vụ rõ ràng trong ảnh.";
+  sug=await gemJson(pics,prompt,6144,"low"); if(!Array.isArray(sug))sug=[];
+  sug=sug.map(x=>({...x,dup:x.dup===true,pv:[...new Set((Array.isArray(x.prev)?x.prev:[]).filter(Number.isInteger))].map(i=>ctx.hist[i]).filter(Boolean).slice(0,3),as:(Array.isArray(x.assign)?x.assign:[]).filter(Number.isInteger).map(i=>users[i]).filter(Boolean).map(u=>u.id).slice(0,2)}));
+  g.innerHTML=sug.length?sug.map((x,i)=>`<label class="sgi"><input type="checkbox" checked data-i="${i}" style="width:auto"><div><b style="font-size:15px">${esc(x.title)}</b><br><small>Hạn: <b>${vn(x.due)||"không nêu"}</b></small><br><small>${esc(x.desc)}</small>${x.prod?`<br><small>Sản phẩm: <b>${esc(x.prod)}</b></small>`:""}<br><small>Cấp giao: <b>${LVM[x.level]?lvLabel(x.level)+" ("+LVM[x.level][2]+"đ)":"mặc định "+kd().level}</b></small>${sgExtra(x,i)}</div></label>`).join("")+'<button style="margin-top:8px" onclick="addSug()">'+(isLead()?"＋ Thêm các việc đã chọn (giao theo mục “Giao cho”)":"＋ Thêm các việc đã chọn (giao cho tôi)")+'</button>':"AI không tìm thấy nhiệm vụ rõ ràng trong ảnh.";
  }catch(e){g.textContent="⚠️ "+e.message} }
 async function addSug(){
  const ids=[...document.querySelectorAll("#sg input:checked")].map(x=>+x.dataset.i);
- try{ for(const i of ids){const x=sug[i];await db.collection("tasks").add({title:String(x.title||"").slice(0,200),desc:String(x.desc||""),assignee:me.uid,
+ try{ for(const i of ids){const x=sug[i];await db.collection("tasks").add({title:String(x.title||"").slice(0,200),desc:String(x.desc||""),assignee:asgOf(i),
   due:/^\d{4}-\d{2}-\d{2}$/.test(x.due)?x.due:"",priority:0,prod:String(x.prod||"").slice(0,120),leader:kd().leader,level:LVM[x.level]?x.level:kd().level,status:0,createdBy:me.uid,createdAt:Date.now()})} dlg.close();
  }catch(e){alert("Không thêm được: "+e.message)} }
 async function saveGem(){ const m=$("gmsg");
@@ -649,7 +695,7 @@ const xLines=(t,w)=>String(t==null?"":t).split("\n").reduce((n,q)=>n+Math.max(1,
 function fillUsers(){
  const o=users.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join(""),k=$("fp").value;
  $("fp").innerHTML='<option value="">Cả đội</option>'+o;$("fp").value=k;const k2=$("kp").value;$("kp").innerHTML='<option value="">Cả đội (KPI tập thể)</option>'+o;$("kp").value=k2;
- $("avs").innerHTML=AV.map((x,i)=>`<span class="av ${me.avatar===x?"on":""}" onclick="setAv(${i})">${x}</span>`).join("");memList();
+ $("avs").innerHTML=AV.map((x,i)=>`<span class="av ${me.avatar===x?"on":""}" onclick="setAv(${i})">${x}</span>`).join("");memList();asgInit();
 }
 function memList(){const o=["doitruong","doipho","canbo"],k=x=>o.includes(x)?o.indexOf(x):9,a=[...users].sort((x,y)=>k(x.role)-k(y.role)||String(x.name).localeCompare(y.name,"vi"));
  $("mc").textContent=a.length;
@@ -669,8 +715,9 @@ auth.onAuthStateChanged(async u=>{
  try{ const d=await db.collection("users").doc(u.uid).get();
  if(!d.exists){await auth.signOut();return}
  me={uid:u.uid,...d.data()}; }finally{wait(0)}
- $("login").classList.add("hide");$("app").classList.remove("hide");$("lead").classList.toggle("hide",!isLead());$("gm").classList.toggle("hide",!isLead());
+ $("login").classList.add("hide");$("app").classList.remove("hide");$("lead").classList.toggle("hide",!isLead());$("gm").classList.toggle("hide",!isLead());$("asg").classList.toggle("hide",!isLead());
  db.collection("config").doc("gemini").get().then(x=>{gem=x.exists?x.data():{};gmSet(gem.model);gmHint();$("gk").placeholder=gem.key?"Đã lưu (nhập key mới để thay)":"API key Gemini"}).catch(()=>{});
+ db.collection("config").doc("assign").get().then(x=>{const r=x.exists&&x.data().rules;asgR=Array.isArray(r)?r.map(v=>({t:String(v.t||""),u:Array.isArray(v.u)?v.u:[]})):null}).catch(()=>{}).finally(()=>{asgReady=true;asgInit()});
  ["w2","w6"].forEach(k=>$(k).value=ls(k)||"");wkSel();unitHdr();
  db.collection("config").doc("unit").get().then(x=>{if(x.exists){const u=x.data();$("w2").value=u.name||"";$("w6").value=u.short||"";ls("w2",$("w2").value);ls("w6",$("w6").value);unitHdr()}}).catch(()=>{});
  const hdr=()=>{$("who").innerHTML=`<span class="av">${me.avatar||"👤"}</span><span>${esc(me.name)} · ${R[me.role]} ▾</span><div id="mn" class="menu hide"><button onclick="tab(2);$('mn').classList.add('hide')">⚙️ Cài đặt</button><button onclick="auth.signOut()">🚪 Đăng xuất</button></div>`;$("who").onclick=e=>{if(!e.target.closest("#mn"))$("mn").classList.toggle("hide")}};hdr();
