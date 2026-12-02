@@ -230,6 +230,9 @@ input[type=date],input[type=month]{cursor:pointer}
  <textarea id="rr" class="big" rows="4" placeholder="VD: Đã gửi Báo cáo số .../BC-... ngày ... về Sở Tư pháp"></textarea>
  <div class="row"><div><label class="lb">Số lần phải hoàn thiện, chỉnh sửa</label><input id="re" type="number" min="0" step="1" value="0" inputmode="numeric" oninput="rPrev()"></div>
  <div><label class="lb">Ngày hoàn thành thực tế</label><input id="rd" type="date" onchange="rPrev()"></div></div>
+ <div id="rp" class="hide"><label class="lb">Hoàn thành trước hạn - mức vượt tiến độ</label><select id="rv" onchange="rPrev()"><option value="100">Bảo đảm tiến độ (100%)</option><option value="105">Vượt tiến độ - ngoài Khung danh mục (≤105%)</option><option value="120">Vượt tiến độ - thuộc Khung danh mục (≤120%)</option><option value="150">Vượt tiến độ - nổi bật, đột phá (≤150%)</option></select></div>
+ <div id="rl" class="hide"><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="ro" style="width:auto" onchange="rPrev()"> Chậm do nguyên nhân khách quan, bất khả kháng (tính 100%)</label></div>
+ <div id="rj" class="hide"><label class="lb">Giải trình (bắt buộc khi chậm do khách quan hoặc tự chấm trên 100%)</label><textarea id="rjt" rows="2" placeholder="Nêu lý do và tài liệu chứng minh cụ thể"></textarea></div>
  <div id="rk" class="hint" style="font-size:13px;margin-top:6px"></div>
  <div class="row" style="margin-top:10px"><button onclick="saveRes()">Lưu</button><button class="g" onclick="rdlg.close()">Hủy</button></div>
 </dialog>
@@ -280,10 +283,14 @@ const lvPts=()=>{$("lvp").textContent=LVM[$("lv").value]?LVM[$("lv").value][2]+"
 const pdPick=i=>{$("pd").value=kd().prods[i];$("pd").focus()};
 function kpiFill(t){const k=kd();$("pdc").innerHTML=(k.prods||[]).map((p,i)=>`<button type="button" class="g s" onclick="pdPick(${i})">${esc(p)}</button>`).join("");$("pd").value=t.prod||"";ldSet("ld","ldx",t.leader||k.leader);$("lv").innerHTML=lvOptions();$("lv").value=t.level||k.level;lvPts()}
 /* A: số lượng; B: chất lượng (số lần chỉnh sửa); C: tiến độ (số ngày chậm) - Điều 5 Hướng dẫn */
-function kpiOf(t){const L=LVM[t.level];if(!L)return null;const g=L[2],done=t.status==2;let q=0,c=0,late=0;
+const PACE={"100":1,"105":1.05,"120":1.2,"150":1.5};
+/* C (tiến độ) như cột J "Nhập bổ trợ": chưa xong=0; chậm khách quan=100%; thiếu ngày=100%; chậm >20 ngày=0, 11-20=25%, 6-10=50%, 1-5=75%; hoàn thành sớm hơn hạn=theo mức vượt tiến độ (cột H); còn lại=100% */
+function kpiOf(t){const L=LVM[t.level];if(!L)return null;const g=L[2],done=t.status==2;let q=0,c=0,late=0,early=false;
  if(done){const n=+t.edits||0,dd=t.doneDate||(t.doneAt?ymd(t.doneAt):"");q=n>=5?0:n==4?.25:n>=2?.5:n==1?.75:1;
-  late=t.due&&dd?Math.round((new Date(dd+"T00:00")-new Date(t.due+"T00:00"))/864e5):0;c=late>20?0:late>=11?.25:late>=6?.5:late>=1?.75:1}
- return{g,a:done?g:0,b:g*q,c:g*c,late}}
+  const df=t.due&&dd?Math.round((new Date(dd+"T00:00")-new Date(t.due+"T00:00"))/864e5):null;
+  late=df==null?0:Math.max(0,df);early=df!=null&&df<0;
+  c=t.objLate?1:df==null?1:late>20?0:late>=11?.25:late>=6?.5:late>=1?.75:early?(PACE[t.pace]||1):1}
+ return{g,a:done?g:0,b:g*q,c:g*c,late,early,rc:c}}
 const kpiCell=t=>{const k=kpiOf(t);return k?`<div class="f"><label>${t.status==2?"Điểm A / B / C":"Điểm KPI"} · ${t.level}</label><div class="v">${t.status==2?`${f2(k.a)} / ${f2(k.b)} / ${f2(k.c)}`:"giao "+k.g}</div></div>`:""};
 
 
@@ -455,12 +462,14 @@ async function saveGem(){ const m=$("gmsg");
   gem={key:k,model:md};$("gk").value="";gmHint();m.className="ok";m.textContent="Đã lưu."}catch(e){m.className="";m.textContent="Không lưu được: "+e.message} }
 let resId=null, rpics=[];
 const setStatus=(id,s)=>{ if(+s===2){openResult(id);return} db.collection("tasks").doc(id).update({status:+s}).catch(e=>alert("Không lưu được: "+e.message)) };
-function openResult(id){ resId=id; const t=tasks.find(x=>x.id===id); $("rt").textContent=t.title; $("rr").value=t.result||""; rpics=[];renderRPics();$("rsg").textContent="";$("re").value=t.edits||0;$("rd").value=t.doneDate||(t.doneAt?ymd(t.doneAt):today());rPrev();rdlg.showModal() }
+function openResult(id){ resId=id; const t=tasks.find(x=>x.id===id); $("rt").textContent=t.title; $("rr").value=t.result||""; rpics=[];renderRPics();$("rsg").textContent="";$("re").value=t.edits||0;$("rd").value=t.doneDate||(t.doneAt?ymd(t.doneAt):today());$("rv").value=t.pace||"100";$("ro").checked=!!t.objLate;$("rjt").value=t.just||"";rPrev();rdlg.showModal() }
 const setRes=v=>{$("rr").value=v};
 async function saveRes(){
  const v=$("rr").value.trim(); if(!v)return alert("Hãy nhập kết quả hoặc bấm “Hoàn thành đúng quy định”.");
  if(!$("rd").value)return alert("Chọn ngày hoàn thành thực tế.");
- const t=tasks.find(x=>x.id===resId),f={status:2,result:v,edits:Math.max(0,parseInt($("re").value)||0),doneDate:$("rd").value}; if(t.status!==2||!t.doneAt)f.doneAt=Date.now();
+ const t=tasks.find(x=>x.id===resId),dd=$("rd").value,early=!!(t.due&&dd<t.due),lt=!!(t.due&&dd>t.due),pace=early?$("rv").value:"100",obj=lt&&$("ro").checked,just=((early&&+pace>100)||obj)?$("rjt").value.trim():"";
+ if(((early&&+pace>100)||obj)&&!just)return alert("Cần giải trình khi chậm do nguyên nhân khách quan hoặc tự chấm trên 100%.");
+ const f={status:2,result:v,edits:Math.max(0,parseInt($("re").value)||0),doneDate:dd,pace,objLate:obj,just}; if(t.status!==2||!t.doneAt)f.doneAt=Date.now();
  try{await db.collection("tasks").doc(resId).update(f);rdlg.close()}catch(e){alert("Không lưu được: "+e.message)} }
 function renderRPics(){
  $("rpv").innerHTML=rpics.map((b,i)=>`<div><img src="data:image/jpeg;base64,${b}"><b onclick="rmRPic(${i})">×</b></div>`).join("")+(rpics.length&&rpics.length<10?'<button type="button" class="ad" onclick="$(\'rcam\').click()" aria-label="Thêm ảnh">+</button>':"");
@@ -584,8 +593,10 @@ async function exWeek(){
  a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download="bao-cao-tuan-"+to+".xlsx";a.click();
 }
 
-function rPrev(){const t=tasks.find(x=>x.id===resId);if(!t)return;const k=kpiOf({...t,status:2,edits:+$("re").value||0,doneDate:$("rd").value});
- $("rk").innerHTML=k?`Điểm giao <b>${k.g}</b> · Số lượng <b>${f2(k.a)}</b> · Chất lượng <b>${f2(k.b)}</b> · Tiến độ <b>${f2(k.c)}</b>${k.late>0?` (chậm ${k.late} ngày)`:""}`:"Việc này chưa chọn cấp giao nhiệm vụ nên chưa tính điểm KPI (bấm Sửa để chọn)."}
+function rPrev(){const t=tasks.find(x=>x.id===resId);if(!t)return;const dd=$("rd").value,early=!!(t.due&&dd&&dd<t.due),lt=!!(t.due&&dd&&dd>t.due),pc=early?$("rv").value:"100",ob=lt&&$("ro").checked;
+ $("rp").classList.toggle("hide",!early);$("rl").classList.toggle("hide",!lt);$("rj").classList.toggle("hide",!((early&&+pc>100)||ob));
+ const k=kpiOf({...t,status:2,edits:+$("re").value||0,doneDate:dd,pace:pc,objLate:ob});
+ $("rk").innerHTML=k?`Điểm giao <b>${k.g}</b> · Số lượng <b>${f2(k.a)}</b> · Chất lượng <b>${f2(k.b)}</b> · Tiến độ <b>${f2(k.c)}</b> (${ob?"chậm do khách quan, tính 100%":k.late>0?"chậm "+k.late+" ngày, tính "+Math.round(k.rc*100)+"%":k.early?"hoàn thành sớm hạn, tính "+Math.round(k.rc*100)+"%":"đúng hạn, tính 100%"})`:"Việc này chưa chọn cấp giao nhiệm vụ nên chưa tính điểm KPI (bấm Sửa để chọn)."}
 function kdRender(){const k=kd();$("sp").value=(k.prods||[]).join("\n");ldSet("sd","sdx",k.leader);$("sl").innerHTML=lvOptions();$("sl").value=k.level;
  $("sf").innerHTML=(k.fav||[]).filter(c=>LVM[c]).map(c=>`<span class="tag">${c} <b style="cursor:pointer" onclick="favDel('${c}')">×</b></span>`).join(" ")||"<small>Chưa có</small>";
  $("sa").innerHTML='<option value="">＋ Thêm cấp hay dùng…</option>'+LV.map(x=>`<option value="${x[0]}">${esc(lvLabel(x[0]))}</option>`).join("")}
