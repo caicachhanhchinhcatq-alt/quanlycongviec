@@ -90,8 +90,11 @@ input[type=date],input[type=month]{cursor:pointer}
 .bl{position:relative;width:120px;height:120px;display:grid;place-items:center}.bl img{width:78px;height:auto;animation:bp 1.6s ease-in-out infinite;filter:drop-shadow(0 0 12px var(--ac))}.bl i{position:absolute;inset:0;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--ac);animation:bs 1s linear infinite}
 #bmsg{margin:0;font-size:14px;letter-spacing:.5px;color:var(--tx)}@keyframes bs{to{transform:rotate(360deg)}}@keyframes bp{50%{transform:scale(1.1)}}
 .gt{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--ac);color:var(--ac);border-radius:999px;padding:1px 9px;margin-left:4px;white-space:nowrap;vertical-align:2px}
+#ptr{position:fixed;left:50%;top:0;z-index:4;width:46px;height:46px;margin-left:-23px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--bd);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;transform:translateY(-60px)}#ptr.sn{transition:transform .25s ease,opacity .25s ease}
+#ptr img{width:30px;height:auto;filter:drop-shadow(0 0 6px var(--ac))}#ptr i{position:absolute;inset:-1px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--ac)}#ptr.go i{animation:bs .9s linear infinite}#ptr.go img{animation:bp 1.2s ease-in-out infinite}#ptr.er i{border-color:#f87171}
 </style><script>document.addEventListener("gesturestart",e=>e.preventDefault())</script></head><body data-t="teal">
 <header><div class="ttl"><b>CÔNG VIỆC & KPI</b><small id="hu">ĐỘI CÔNG TÁC</small></div><span id="who"></span></header>
+<div id="ptr" aria-hidden="true"><i></i><img alt=""></div>
 <main>
 <div id="login" class="hide"><div class="card lg">
  <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" style="color:var(--ac)"><path d="M50 8 L84 21 V48 C84 69 70 84 50 92 C30 84 16 69 16 48 V21 Z" stroke-width="4" stroke-linejoin="round"/><path d="M34 50 L46 62 L68 38" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -778,6 +781,25 @@ $("busy").addEventListener("cancel",e=>e.preventDefault());
 const W=(fn,msg)=>async function(...a){wait(1,msg);try{return await fn.apply(this,a)}finally{wait(0)}};
 ["exXlsx","saveTask","addSug","scanDoc","scanRes","saveRes","saveGem","saveUnit","delSel","kdSave","addUser","chPass","exWeek","exA1","exA2"].forEach(n=>{window[n]=W(window[n])});
 gmFill();gmSet();gmHint();
+// Kéo xuống để làm mới dữ liệu (dùng logo của app làm biểu tượng tải)
+async function refreshData(){
+ const g=c=>c.get({source:"server"}),[u,t]=await Promise.all([g(db.collection("users")),g(db.collection("tasks"))]);
+ users=u.docs.map(x=>({id:x.id,...x.data()}));tasks=t.docs.map(x=>({id:x.id,...x.data()}));fillUsers();render();
+}
+(()=>{const m=document.querySelector("main"),p=$("ptr"),ring=p.querySelector("i"),T=70;let y0=null,d=0,run=false;
+ p.querySelector("img").src=$("busy").querySelector("img").src;
+ const show=(v,o,t)=>{p.classList.toggle("sn",!!t);p.style.top=document.querySelector("header").getBoundingClientRect().bottom+"px";p.style.transform=`translateY(${v-56}px)`;p.style.opacity=o};
+ const hide=()=>{show(0,0,1);setTimeout(()=>{p.classList.remove("go","er");ring.style.transform=""},260)};
+ m.addEventListener("touchstart",e=>{y0=!run&&m.scrollTop<=0&&e.touches.length===1&&!$("app").classList.contains("hide")&&!document.querySelector("dialog[open]")?e.touches[0].clientY:null;d=0},{passive:true});
+ m.addEventListener("touchmove",e=>{if(y0===null)return;d=e.touches[0].clientY-y0;
+  if(d<=0||m.scrollTop>0){if(d<=0)show(0,0,0);return}
+  e.preventDefault();ring.style.transform=`rotate(${d*3}deg)`;show(Math.min(d*.5,76),Math.min(d/T,1),0)},{passive:false});
+ const end=async()=>{if(y0===null)return;const ok=d>=T;y0=null;
+  if(!ok){hide();return}
+  run=true;p.classList.add("go");ring.style.transform="";show(52,1,1);
+  try{await Promise.all([refreshData(),new Promise(r=>setTimeout(r,700))])}catch(e){p.classList.remove("go");p.classList.add("er");await new Promise(r=>setTimeout(r,1000))}
+  run=false;hide()};
+ m.addEventListener("touchend",end);m.addEventListener("touchcancel",end)})();
 auth.onAuthStateChanged(async u=>{
  unsub.forEach(f=>f());unsub=[];
  if(!u){$("login").classList.remove("hide");$("app").classList.add("hide");$("who").textContent="";return}
