@@ -441,9 +441,9 @@ const sgExtra=(x,i)=>{
  const fs='style="font-size:12px;margin-top:6px"',
   pv=x.pv.length?`<div class="hint" ${fs}>${x.dup?"⚠️ <b>Có thể đã được giao rồi.</b> ":""}🔁 Đã có trước đây (${x.pv.length}):${x.pv.map(t=>`<br>• <b>${esc(t.title)}</b> — ${esc(name(t.assignee))} · ${ST[t.status||0]}${t.due?" · hạn "+vn(t.due):""}<br>&nbsp;&nbsp;Kết quả: ${t.result?esc(String(t.result).slice(0,200)):(t.status==2?"chưa ghi kết quả":"chưa có")}`).join("")}</div>`:`<div class="hint" ${fs}>🆕 Chưa thấy việc tương tự trong hệ thống.</div>`,
   nm=x.as.map(id=>esc(name(id))).join(" / "),why=x.why?" — "+esc(x.why):"";
- return pv+(isLead()?`<div ${fs}>Giao cho: <select data-a="${i}" style="width:auto;margin:0;padding:4px 6px">${users.map(u=>`<option value="${u.id}" ${u.id===(x.as[0]||me.uid)?"selected":""}>${esc(u.name)}</option>`).join("")}</select> <small>${nm?"Gợi ý: <b>"+nm+"</b>"+why:"Chưa khớp quy tắc phân công"}</small></div>`
+ return pv+(isLead()?`<div ${fs}>Giao cho (tick một hoặc nhiều người):<div class="chips" style="margin:4px 0">${users.map(u=>`<label class="tag" style="cursor:pointer;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-a="${i}" value="${u.id}" style="width:auto;margin:0" ${u.id===(x.as[0]||me.uid)?"checked":""}>${esc(u.name)}</label>`).join("")}</div><small>${nm?"Gợi ý: <b>"+nm+"</b>"+why:"Chưa khớp quy tắc phân công"}</small></div>`
   :`<div class="hint" ${fs}>${nm?"Gợi ý người thực hiện: <b>"+nm+"</b>"+why+". Đội trưởng/đội phó sẽ phân công.":"Chưa khớp quy tắc phân công."}</div>`)};
-const asgOf=i=>{const e=isLead()&&document.querySelector('#sg select[data-a="'+i+'"]');return e&&users.some(u=>u.id===e.value)?e.value:me.uid};
+const asgOfs=i=>isLead()?[...document.querySelectorAll('#sg input[data-a="'+i+'"]:checked')].map(e=>e.value).filter(v=>users.some(u=>u.id===v)):[me.uid];
 async function scanDoc(){
  const g=$("sg"); g.classList.remove("hide");
  if(!gem.key){g.textContent="Chưa có API key Gemini. Nhờ đội trưởng hoặc đội phó nhập ở tab Cài đặt.";return}
@@ -467,9 +467,13 @@ Chỉ trả về JSON là một mảng các đối tượng {"title","desc","due
   g.innerHTML=sug.length?sug.map((x,i)=>`<label class="sgi"><input type="checkbox" checked data-i="${i}" style="width:auto"><div><b style="font-size:15px">${esc(x.title)}</b><br><small>Hạn: <b>${vn(x.due)||"không nêu"}</b></small><br><small>${esc(x.desc)}</small>${x.prod?`<br><small>Sản phẩm: <b>${esc(x.prod)}</b></small>`:""}<br><small>Cấp giao: <b>${LVM[x.level]?lvLabel(x.level)+" ("+LVM[x.level][2]+"đ)":"mặc định "+kd().level}</b></small>${sgExtra(x,i)}</div></label>`).join("")+'<button style="margin-top:8px" onclick="addSug()">'+(isLead()?"＋ Thêm các việc đã chọn (giao theo mục “Giao cho”)":"＋ Thêm các việc đã chọn (giao cho tôi)")+'</button>':"AI không tìm thấy nhiệm vụ rõ ràng trong ảnh.";
  }catch(e){g.textContent="⚠️ "+e.message} }
 async function addSug(){
- const ids=[...document.querySelectorAll("#sg input:checked")].map(x=>+x.dataset.i);
- try{ for(const i of ids){const x=sug[i];await db.collection("tasks").add({title:String(x.title||"").slice(0,200),desc:String(x.desc||""),assignee:asgOf(i),
-  due:/^\d{4}-\d{2}-\d{2}$/.test(x.due)?x.due:"",priority:0,prod:String(x.prod||"").slice(0,120),leader:kd().leader,level:LVM[x.level]?x.level:kd().level,status:0,createdBy:me.uid,createdAt:Date.now()})} dlg.close();
+ const ids=[...document.querySelectorAll("#sg input[data-i]:checked")].map(x=>+x.dataset.i),as=ids.map(asgOfs);
+ if(as.some(a=>!a.length))return alert("Chọn ít nhất một người cho mỗi việc đã chọn.");
+ try{ const bt=db.batch(),n=Date.now();let k=0;
+  ids.forEach((i,j)=>{const x=sug[i],gid=as[j].length>1?"g"+n.toString(36)+Math.random().toString(36).slice(2,6)+j:undefined;
+   as[j].forEach(u=>bt.set(db.collection("tasks").doc(),{title:String(x.title||"").slice(0,200),desc:String(x.desc||""),assignee:u,...(gid?{gid}:{}),
+    due:/^\d{4}-\d{2}-\d{2}$/.test(x.due)?x.due:"",priority:0,prod:String(x.prod||"").slice(0,120),leader:kd().leader,level:LVM[x.level]?x.level:kd().level,status:0,createdBy:me.uid,createdAt:n+k++}))});
+  await bt.commit(); dlg.close();
  }catch(e){alert("Không thêm được: "+e.message)} }
 async function saveGem(){ const m=$("gmsg");
  const k=$("gk").value.trim()||gem.key||"";if(!k){m.textContent="Nhập API key.";return}
