@@ -92,6 +92,7 @@ input[type=date],input[type=month]{cursor:pointer}
 .gt{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--ac);color:var(--ac);border-radius:999px;padding:1px 9px;margin-left:4px;white-space:nowrap;vertical-align:2px}
 #ptr{position:fixed;left:50%;top:0;z-index:4;width:46px;height:46px;margin-left:-23px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--bd);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;transform:translateY(-60px)}#ptr.sn{transition:transform .25s ease,opacity .25s ease}
 #ptr img{width:30px;height:auto;filter:drop-shadow(0 0 6px var(--ac))}#ptr i{position:absolute;inset:-1px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--ac)}#ptr.go i{animation:bs .9s linear infinite}#ptr.go img{animation:bp 1.2s ease-in-out infinite}#ptr.er i{border-color:#f87171}
+#tb th .sb{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:auto;margin:0 0 0 6px;padding:2px 5px;line-height:.85;font-size:9px;border-radius:6px;vertical-align:middle;background:var(--inb);color:var(--mu)}#tb th .sb .on{color:var(--ac)}
 </style><script>document.addEventListener("gesturestart",e=>e.preventDefault())</script></head><body data-t="teal">
 <header><div class="ttl"><b>CÔNG VIỆC & KPI</b><small id="hu">ĐỘI CÔNG TÁC</small></div><span id="who"></span></header>
 <div id="ptr" aria-hidden="true"><i></i><img alt=""></div>
@@ -117,6 +118,7 @@ input[type=date],input[type=month]{cursor:pointer}
  </section>
 
  <section id="p1" class="hide">
+  <div id="warn1"></div>
   <div class="card"><h3>Tra cứu công việc</h3>
    <div class="row"><input id="q" placeholder="Từ khóa trong tiêu đề, mô tả" oninput="renderStats()"><select id="fp" onchange="renderStats()"></select>
    <select id="fs" onchange="renderStats()"><option value="">Mọi trạng thái</option><option value="0">Chưa làm</option><option value="1">Đang làm</option><option value="2">Hoàn thành</option></select></div>
@@ -557,17 +559,26 @@ function render(){
  if(!$("p4").classList.contains("hide"))kpiSum();
 }
 const rOpen=new Set();const togRes=id=>{rOpen.has(id)?rOpen.delete(id):rOpen.add(id);renderStats()};
+/* Cảnh báo cả đội: việc quá hạn và sắp đến hạn (trong 2 ngày); việc giao chung gộp thành 1 dòng, chỉ nêu người chưa xong */
+function warnTeam(){const dd=t=>Math.round((new Date(t.due+"T00:00")-new Date(today()+"T00:00"))/864e5),G=new Map();
+ tasks.filter(t=>t.status<2&&t.due).forEach(t=>{const k=t.gid||t.id,g=G.get(k);if(g)g.n.push(name(t.assignee));else G.set(k,{t,n:[name(t.assignee)]})});
+ const all=[...G.values()],by=(a,b)=>a.t.due.localeCompare(b.t.due),lt=all.filter(o=>dd(o.t)<0).sort(by),sn=all.filter(o=>dd(o.t)>=0&&dd(o.t)<=2).sort(by),
+  wi=(c,o)=>`<div class="wi ${c}"><b>${esc(o.t.title)}</b><br><small>👤 ${esc(o.n.join(", "))} · Hạn ${dueInfo(o.t)[1]}</small></div>`,
+  blk=(c,l,tt,mt)=>l.length?`<div class="lb" style="margin-top:${mt}">${tt} (${l.length})</div>${l.slice(0,8).map(o=>wi(c,o)).join("")}${l.length>8?`<div class="wi"><small>… và ${l.length-8} việc nữa, xem bảng bên dưới.</small></div>`:""}`:"";
+ $("warn1").innerHTML=lt.length||sn.length?`<div class="card warn"><h3>⚠ Cả đội cần chú ý</h3>${blk("l",lt,"Quá hạn","0")}${blk("s",sn,"Sắp đến hạn - trong 2 ngày",lt.length?"":"0")}</div>`:""}
+let stSort=1;const togSort=()=>{stSort=-stSort;renderStats()};
 function renderStats(){
+ warnTeam();
  [...sel].forEach(id=>{if(!tasks.some(t=>t.id===id))sel.delete(id)});
  const q=$("q").value.trim().toLowerCase(),p=$("fp").value,s=$("fs").value,a=$("df").value,b=$("dt").value;
  rows=tasks.filter(t=>(!q||(t.title+" "+t.desc+" "+(t.result||"")).toLowerCase().includes(q))&&(!p||t.assignee===p)&&(s===""||t.status==s)&&(!a||(t.due&&t.due>=a))&&(!b||(t.due&&t.due<=b)))
-  .sort((x,y)=>(x.due||"9").localeCompare(y.due||"9"));
+  .sort((x,y)=>(x.status-y.status)*stSort||(x.due||"9").localeCompare(y.due||"9"));
  $("sum").textContent=`${rows.length} công việc: ${rows.filter(t=>t.status==2).length} hoàn thành, ${rows.filter(t=>t.status<2).length} chưa xong, ${rows.filter(isLate).length} quá hạn. Bấm vào việc có dấu ▸ để xem kết quả.`;
- const ps=+$("ps").value,sig=[q,p,s,a,b,ps].join("|");if(sig!==lastSig){pg=1;lastSig=sig}
+ const ps=+$("ps").value,sig=[q,p,s,a,b,ps,stSort].join("|");if(sig!==lastSig){pg=1;lastSig=sig}
  const np=Math.max(1,Math.ceil(rows.length/ps));pg=Math.min(Math.max(pg,1),np);$("pi").textContent=`Trang ${pg}/${np}`;
  const cs=isLead()?4:3,rowH=(t,i)=>{const o=rOpen.has(t.id)&&t.result,hv=!!t.result;
   return `<tr class="${o?"op":""}">${isLead()?`<td class="c1 ct"><input type="checkbox" style="width:auto;margin:0" ${sel.has(t.id)?"checked":""} onchange="selT('${t.id}',this.checked)"></td>`:""}<td class="c1 ct">${(pg-1)*ps+i+1}</td><td class="ti" ${hv?`onclick="togRes('${t.id}')"`:""}>${hv?`<span class="ch">${o?"▾":"▸"}</span>`:""}${esc(t.title)} ${grpTag(t)}<span class="nm">👤 ${esc(name(t.assignee))}</span></td><td class="c1 ct"><div class="dv">${vn(t.due)}</div><span class="stb k${t.status}">${ST[t.status]}</span>${isLate(t)?'<br><span class="stb kl">Quá hạn</span>':""}</td></tr>`+(o?`<tr class="dr"><td colspan="${cs}"><div class="rb"><b>Kết quả:</b> ${esc(t.result)}</div></td></tr>`:"")};
- $("tb").innerHTML="<tr>"+(isLead()?'<th class="c1 ct"><input type="checkbox" style="width:auto;margin:0" onchange="selAll(this.checked)"></th>':"")+"<th class=\"c1 ct\">#</th><th class=\"ti\">Nội dung<small>người thực hiện</small></th><th class=\"c1 ct\">Hạn · Trạng thái</th></tr>"+rows.slice((pg-1)*ps,pg*ps).map(rowH).join("");
+ $("tb").innerHTML="<tr>"+(isLead()?'<th class="c1 ct"><input type="checkbox" style="width:auto;margin:0" onchange="selAll(this.checked)"></th>':"")+"<th class=\"c1 ct\">#</th><th class=\"ti\">Nội dung<small>người thực hiện</small></th><th class=\"c1 ct\">Hạn · Trạng thái<button type='button' class='sb' onclick='togSort()' title='Bấm để đảo thứ tự: chưa làm, đang làm, hoàn thành' aria-label='Đảo thứ tự sắp xếp theo trạng thái'><span class='"+(stSort>0?"on":"")+"'>▲</span><span class='"+(stSort<0?"on":"")+"'>▼</span></button></th></tr>"+rows.slice((pg-1)*ps,pg*ps).map(rowH).join("");
  selUi()}
 function pgGo(d){pg+=d;renderStats()}
 async function exXlsx(){
