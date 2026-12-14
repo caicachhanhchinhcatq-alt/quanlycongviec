@@ -15,5 +15,5 @@ export function compose(tasks,users,today,force=false){
   if((u.role==="doitruong"||u.role==="doipho")&&(team.late||team.soon))body+=(body?" ":"")+`Cả đội: ${team.late} quá hạn, ${team.soon} sắp đến hạn.`;
   if(!body){if(!force)continue;body="Thông báo thử: hiện không có việc quá hạn hay sắp đến hạn."}
   else if(force)body="[Thử] "+body;
-  out.push({uid:u.id,subs:u.push,payload:{title:"Thong bao",body,badge:m.late+m.soon,tag:"nhac-viec"}})}
+  out.push({uid:u.id,subs:u.push,payload:{title:"Thông báo",body,badge:m.late+m.soon,tag:"nhac-viec"}})}
  return out}
