@@ -168,6 +168,17 @@ input[type=date],input[type=month]{cursor:pointer}
    <p style="font-size:13px;color:var(--mu);margin:0 0 8px">Thêm biểu tượng ra màn hình chính để mở nhanh như một ứng dụng.</p>
    <button onclick="installApp()">📲 Thêm vào màn hình chính</button>
    <p id="im" style="font-size:14px;margin:10px 0 0"></p></div>
+  <div class="card"><h3>Thông báo trên điện thoại</h3>
+   <p style="font-size:13px;color:var(--mu);margin:0 0 8px">Nhận nhắc việc quá hạn, sắp đến hạn ngay trên màn hình khóa, kể cả khi không mở app. Trên iPhone cần iOS 16.4 trở lên và phải mở app từ biểu tượng trên Màn hình chính.</p>
+   <p id="pst" style="font-size:14px;margin:0 0 8px"></p>
+   <button id="pon" class="hide" onclick="enablePush()">🔔 Bật thông báo trên máy này</button>
+   <button id="poff" class="hide" onclick="disablePush()">🔕 Tắt thông báo trên máy này</button>
+   <p id="pmsg" style="font-size:14px;margin:8px 0 0"></p></div>
+  <div id="vcd" class="card hide"><h3>Khóa gửi thông báo</h3>
+   <p style="font-size:13px;color:var(--mu);margin:0 0 8px">Chỉ cần tạo một lần, trước khi mọi người bật thông báo. Khóa công khai lưu cho cả đội; khóa riêng chỉ hiện một lần để dán vào GitHub (xem hướng dẫn). Tạo lại khóa thì mọi máy phải bật lại thông báo.</p>
+   <p id="vst" style="font-size:14px;margin:0 0 8px"></p>
+   <button onclick="genVapid()">🔑 Tạo khóa mới</button>
+   <div id="vout" class="hide"><label class="lb">Khóa riêng - tên secret: VAPID_PRIVATE_KEY (chỉ hiện lần này)</label><textarea id="vpk" rows="3" readonly></textarea><button onclick="copyVpk()">Sao chép khóa riêng</button></div></div>
   <div class="card"><h3>Ảnh đại diện</h3><div class="avs" id="avs"></div></div>
   <div class="card"><h3>Hiển thị nhiệm vụ ở tab Chính</h3>
    <label style="display:flex;gap:8px;align-items:center"><input id="dopen" type="checkbox" style="width:auto;margin:0" onchange="ls('descOpen',this.checked?'1':'0');dTog.clear();render()"> Mặc định hiện nội dung chi tiết</label>
@@ -748,7 +759,7 @@ async function exA1(){
 }
 document.addEventListener("click",e=>{const i=e.target;if(i&&i.tagName==="INPUT"&&(i.type==="date"||i.type==="month")){try{i.showPicker()}catch(_){}}});
 const unitHdr=()=>{$("hu").textContent=($("w6").value.trim()||"ĐỘI CÔNG TÁC").toUpperCase()},
- unitUi=()=>{const L=isLead();["w2","w6"].forEach(k=>$(k).disabled=!L);$("us").classList.toggle("hide",!L);$("lcd").classList.toggle("hide",!(me&&me.role==="doitruong"))};
+ unitUi=()=>{const L=isLead();["w2","w6"].forEach(k=>$(k).disabled=!L);$("us").classList.toggle("hide",!L);$("lcd").classList.toggle("hide",!(me&&me.role==="doitruong"));$("vcd").classList.toggle("hide",!L);pushStat()};
 async function saveUnit(){const m=$("umsg"),name=$("w2").value.trim(),short=$("w6").value.trim();
  try{await db.collection("config").doc("unit").set({name,short});ls("w2",name);ls("w6",short);unitHdr();m.className="ok";m.textContent="Đã lưu."}catch(e){m.className="";m.textContent="Chưa lưu được: "+e.message}}
 const needUnit=()=>{const u=$("w2").value.trim();if(!u)alert("Chưa nhập đơn vị công tác. Vào Cài đặt → Đơn vị công tác để nhập (đội trưởng hoặc đội phó thực hiện).");return u};
@@ -776,6 +787,48 @@ const ldList=()=>{$("lds").value=LEADERS.join("\n");if(me)kdRender()};
 async function saveLeaders(){const m=$("lmsg"),l=[...new Set($("lds").value.split("\n").map(x=>x.trim()).filter(Boolean))];
  if(!l.length){m.className="";m.textContent="Danh sách không được để trống.";return}
  try{await db.collection("config").doc("leaders").set({list:l});LEADERS=l;ldList();m.className="ok";m.textContent="Đã lưu."}catch(e){m.className="";m.textContent="Chưa lưu được: "+e.message}}
+/* ===== Thông báo đẩy: Web Push chuẩn (khóa VAPID), gửi từ GitHub Actions ===== */
+let pushKey="";
+const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),
+ b64d=s=>Uint8Array.from(atob((s+"=".repeat((4-s.length%4)%4)).replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)),
+ pushOk=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window,
+ pushSay=(t,ok)=>{const m=$("pmsg");m.className=ok?"ok":"";m.textContent=t},
+ sameKey=sub=>{const k=sub.options&&sub.options.applicationServerKey;if(!k)return false;const a=new Uint8Array(k),b=b64d(pushKey);return a.length===b.length&&a.every((v,i)=>v===b[i])};
+async function pushStat(){
+ const st=$("pst"),on=$("pon"),off=$("poff");if(!st)return;on.classList.add("hide");off.classList.add("hide");
+ if(!pushOk()){st.textContent="Máy này chưa hỗ trợ thông báo. Trên iPhone: bấm Chia sẻ → Thêm vào Màn hình chính, rồi mở app từ biểu tượng đó (cần iOS 16.4 trở lên).";return}
+ if(Notification.permission==="denied"){st.textContent="Thông báo đang bị chặn. Vào Cài đặt của điện thoại → Thông báo → chọn app này để bật lại.";return}
+ let sub=null;try{sub=await(await navigator.serviceWorker.ready).pushManager.getSubscription()}catch(_){}
+ const has=!!(sub&&me&&(me.push||[]).some(x=>x.ep===sub.endpoint)&&(!pushKey||sameKey(sub)));
+ st.textContent=has?"✅ Đã bật thông báo trên máy này.":pushKey?"Chưa bật trên máy này.":"Đội trưởng hoặc đội phó chưa tạo khóa gửi thông báo.";
+ on.classList.toggle("hide",has||!pushKey);off.classList.toggle("hide",!has)}
+async function enablePush(){
+ if(!pushOk())return pushSay("Máy này chưa hỗ trợ thông báo.");
+ if(!pushKey)return pushSay("Chưa có khóa gửi thông báo.");
+ try{
+  const perm=await Notification.requestPermission();          // phải gọi ngay trong lần bấm nút (iPhone yêu cầu)
+  if(perm!=="granted")return pushSay("Chưa được cấp quyền thông báo.");
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(sub&&!sameKey(sub)){await sub.unsubscribe();sub=null}
+  sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64d(pushKey)});
+  const j=sub.toJSON(),rec={ep:j.endpoint,k:j.keys,t:Date.now(),ua:(navigator.userAgent||"").slice(0,80)};
+  await db.collection("users").doc(me.uid).update({push:[...(me.push||[]).filter(x=>x.ep!==rec.ep),rec]});
+  pushSay("Đã bật thông báo.",1);pushStat()
+ }catch(e){pushSay("Không bật được: "+e.message)}}
+async function disablePush(){
+ try{const sub=await(await navigator.serviceWorker.ready).pushManager.getSubscription();
+  if(sub){await db.collection("users").doc(me.uid).update({push:(me.push||[]).filter(x=>x.ep!==sub.endpoint)});await sub.unsubscribe()}
+  pushSay("Đã tắt thông báo trên máy này.",1);pushStat()
+ }catch(e){pushSay("Không tắt được: "+e.message)}}
+async function genVapid(){
+ if(pushKey&&!confirm("Đã có khóa. Tạo khóa mới thì mọi máy phải bật lại thông báo, và phải cập nhật lại VAPID_PRIVATE_KEY trên GitHub. Tiếp tục?"))return;
+ try{const kp=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]),
+   pub=b64e(await crypto.subtle.exportKey("raw",kp.publicKey)),priv=(await crypto.subtle.exportKey("jwk",kp.privateKey)).d;
+  await db.collection("config").doc("push").set({vapid:pub});pushKey=pub;
+  $("vpk").value=priv;$("vout").classList.remove("hide");vstTxt();pushStat()
+ }catch(e){alert("Không tạo được khóa: "+e.message)}}
+const copyVpk=()=>{$("vpk").select();try{navigator.clipboard.writeText($("vpk").value)}catch(_){document.execCommand("copy")}},
+ vstTxt=()=>{$("vst").textContent=pushKey?"✅ Đã có khóa công khai trong hệ thống.":"Chưa có khóa."};
 function fillUsers(){
  const o=users.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join(""),k=$("fp").value;
  $("fp").innerHTML='<option value="">Cả đội</option>'+o;$("fp").value=k;const k2=$("kp").value;$("kp").innerHTML='<option value="">Cả đội (KPI tập thể)</option>'+o;$("kp").value=k2;
@@ -823,6 +876,7 @@ auth.onAuthStateChanged(async u=>{
  db.collection("config").doc("assign").get().then(x=>{const r=x.exists&&x.data().rules;asgR=Array.isArray(r)?r.map(v=>({t:String(v.t||""),u:Array.isArray(v.u)?v.u:[]})):null}).catch(()=>{}).finally(()=>{asgReady=true;asgInit()});
  ["w2","w6"].forEach(k=>$(k).value=ls(k)||"");wkSel();unitHdr();
  db.collection("config").doc("unit").get().then(x=>{if(x.exists){const u=x.data();$("w2").value=u.name||"";$("w6").value=u.short||"";ls("w2",$("w2").value);ls("w6",$("w6").value);unitHdr()}}).catch(()=>{});
+ db.collection("config").doc("push").get().then(x=>{pushKey=x.exists&&x.data().vapid||"";vstTxt();pushStat()}).catch(()=>{});
  db.collection("config").doc("leaders").get().then(x=>{const l=x.exists&&x.data().list;if(Array.isArray(l)&&l.length){LEADERS=l}ldList()}).catch(()=>{});
  const hdr=()=>{$("who").innerHTML=`<span class="av">${me.avatar||"👤"}</span><span>${esc(me.name)} · ${R[me.role]} ▾</span><div id="mn" class="menu hide"><button onclick="tab(2);$('mn').classList.add('hide')">⚙️ Cài đặt</button><button onclick="auth.signOut()">🚪 Đăng xuất</button></div>`;$("who").onclick=e=>{if(!e.target.closest("#mn"))$("mn").classList.toggle("hide")}};hdr();
  unsub.push(db.collection("users").doc(u.uid).onSnapshot(s=>{if(s.exists){me={uid:u.uid,...s.data()};hdr();fillUsers();kdRender();unitUi()}}));
