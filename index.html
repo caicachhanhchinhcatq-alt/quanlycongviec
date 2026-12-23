@@ -111,6 +111,7 @@ body[data-t=light] .stc.late{color:#b91c1c}body[data-t=light] .stc.soon{color:#9
 .card.task .sbar{margin:-14px -14px 12px;padding:6px 14px;background:var(--s);color:var(--on);font-size:14px;font-weight:800}
 body[data-t] .card.task .no{border-color:var(--s);background:var(--s);color:var(--on)}
 body[data-t=light] .card.task.norm,body[data-t=light] .card.task.done{--s:#15803d;--on:#fff}body[data-t=light] .card.task.late{--s:#dc2626}
+.tap{cursor:pointer}.qi{display:block;width:100%;text-align:left;margin:0 0 8px;line-height:1.4}dialog button.qi{border-left-width:8px;border-left-style:solid}.qi small{display:block;color:var(--mu);font-weight:500}dialog button.qi.late{border-left-color:#ef4444}dialog button.qi.soon{border-left-color:#facc15}dialog button.qi.norm{border-left-color:#22c55e}
 </style><script>document.addEventListener("gesturestart",e=>e.preventDefault())</script></head><body data-t="teal">
 <header><div class="ttl"><b>CÔNG VIỆC & KPI</b><small id="hu">ĐỘI CÔNG TÁC</small></div><span id="who"></span></header>
 <div id="ptr" aria-hidden="true"><i></i><img alt=""></div>
@@ -129,7 +130,7 @@ body[data-t=light] .card.task.norm,body[data-t=light] .card.task.done{--s:#15803
 <section id="p0">
   <div id="warn"></div>
   <div class="card"><h3>Công việc của tôi <small id="vl" style="color:var(--mu);font-weight:500"></small></h3><div class="stat">
-   <div><b id="s1">0</b><span>Đang thực hiện</span></div><div><b id="s2">0</b><span>Đã xong</span></div><div><b id="s3">0</b><span>Quá hạn</span></div></div></div>
+   <div class="tap" role="button" tabindex="0" onclick="qdOpen(0)"><b id="s1">0</b><span>Đang thực hiện ›</span></div><div class="tap" role="button" tabindex="0" onclick="qdOpen(2)"><b id="s2">0</b><span>Đã xong ›</span></div><div class="tap" role="button" tabindex="0" onclick="qdOpen(1)"><b id="s3">0</b><span>Quá hạn ›</span></div></div></div>
   <div class="row" style="margin-bottom:8px"><h3 id="hd" style="flex:1;margin:0">Nhiệm vụ chi tiết</h3><button onclick="openTask()">＋ Thêm việc</button></div>
   <div id="list"></div>
   <div id="given"></div>
@@ -268,6 +269,7 @@ body[data-t=light] .card.task.norm,body[data-t=light] .card.task.done{--s:#15803
  <div class="row" style="margin-top:10px"><button onclick="saveTask()">Lưu</button><button class="g" onclick="dlg.close()">Hủy</button></div>
 </dialog>
 
+<dialog id="qdlg"><div class="xw"><button class="g xb" onclick="qdlg.close()" aria-label="Đóng">✕</button></div><h3 id="qt"></h3><div id="qb"></div></dialog>
 <dialog id="rdlg"><div class="xw"><button class="g xb" onclick="rdlg.close()" aria-label="Đóng">✕</button></div><h3>Kết quả thực hiện</h3>
  <div id="rt" style="font-weight:600;margin-bottom:8px"></div>
  <button class="g" style="width:100%;white-space:nowrap;font-size:14px;padding:9px 6px" onclick="setRes('Hoàn thành đúng quy định')">✅ Hoàn thành đúng quy định</button>
@@ -581,6 +583,20 @@ const inView=t=>{const r=viewRange();return !r||!t.due||(t.due>=r.s&&t.due<=r.e)
  vwUi=()=>{const r=viewRange(),h=$("vwh");if(h)h.textContent=r?"Đang xem: "+vwLabel(r)+". Việc không có hạn vẫn luôn hiện.":"Đang xem tất cả nhiệm vụ."};
 async function setView(v){me.kpi={...kd(),view:v};vwUi();render();
  const m=$("vmsg");try{await db.collection("users").doc(me.uid).update({kpi:me.kpi});m.className="ok";m.textContent="Đã lưu."}catch(e){m.className="";m.textContent="Chưa lưu được (đang áp dụng tạm trên máy này): "+e.message}}
+/* Bảng nhanh: bấm ô "Đang thực hiện"/"Quá hạn" -> danh sách tên việc -> bấm tên để cập nhật bằng đúng thẻ ở tab Chính */
+let qdMode=0,qdId=null,cardFn=null;
+function qdOpen(m){qdMode=m;qdId=null;qdRender();qdlg.showModal()}
+function qdPick(id){qdId=id;qdRender()}
+function qdRender(){
+ const vm=tasks.filter(t=>t.assignee===me.uid).sort(byNew).filter(inView),ls=vm.filter([t=>t.status<2,isLate,t=>t.status==2][qdMode]),t=qdId&&tasks.find(x=>x.id===qdId);
+ NO=numOf(grp(vm).map(g=>g[0]));
+ if(t){$("qt").textContent="Cập nhật công việc";$("qb").innerHTML='<button class="g s" style="margin-bottom:10px" onclick="qdPick(null)">‹ Danh sách</button>'+cardFn([t],0);
+  const d=$("qb").querySelector(".ds");if(d)d.style.display="";
+  const b=$("qb").querySelector('[id^="db_"]');if(b)b.remove();
+  $("qb").querySelectorAll("[id]").forEach(e=>e.removeAttribute("id"));return}
+ qdId=null;$("qt").textContent=["Việc đang thực hiện","Việc quá hạn","Việc đã xong"][qdMode]+" ("+ls.length+")";
+ $("qb").innerHTML=ls.map(x=>{const[c,d]=dueInfo(x);return `<button class="g qi ${c||"norm"}" onclick="qdPick('${x.id}')">${esc(x.title)}<small>Hạn ${d}</small></button>`}).join("")||"<p>Không có việc nào.</p>";
+}
 function render(){
  const mine=tasks.filter(t=>t.assignee===me.uid).sort(byNew),vr=viewRange(),vm=mine.filter(inView);
  const dd=t=>Math.round((new Date(t.due+"T00:00")-new Date(today()+"T00:00"))/864e5),act=mine.filter(t=>t.status<2&&t.due),lt=act.filter(t=>dd(t)<0).sort((a,b)=>a.due.localeCompare(b.due)),sn=act.filter(t=>dd(t)>=0&&dd(t)<=2).sort((a,b)=>a.due.localeCompare(b.due)),wi=(c,t)=>`<div class="wi ${c}"><b>${esc(t.title)}</b><br><small>Hạn ${dueInfo(t)[1]}</small></div>`;
@@ -601,6 +617,7 @@ function render(){
  G=grp(gv);NO=numOf(G.map(g=>g[0]));$("given").innerHTML=G.length?`<h3 style="margin:18px 0 8px">Việc tôi đã giao cho người khác (${G.length} việc)</h3>`+G.map(card).join(""):"";
  if(!$("p1").classList.contains("hide")||!$("p3").classList.contains("hide"))renderStats();
  if(!$("p4").classList.contains("hide"))kpiSum();
+ cardFn=card;if(qdlg.open)qdRender();
 }
 const rOpen=new Set();const togRes=id=>{rOpen.has(id)?rOpen.delete(id):rOpen.add(id);renderStats()};
 /* Cảnh báo cả đội: việc quá hạn và sắp đến hạn (trong 2 ngày); việc giao chung gộp thành 1 dòng, chỉ nêu người chưa xong */
