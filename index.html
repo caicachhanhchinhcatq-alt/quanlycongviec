@@ -112,6 +112,7 @@ body[data-t=light] .stc.late{color:#b91c1c}body[data-t=light] .stc.soon{color:#9
 body[data-t] .card.task .no{border-color:var(--s);background:var(--s);color:var(--on)}
 body[data-t=light] .card.task.norm,body[data-t=light] .card.task.done{--s:#15803d;--on:#fff}body[data-t=light] .card.task.late{--s:#dc2626}
 .tap{cursor:pointer}.tap span{white-space:nowrap;letter-spacing:-.3px;font-size:12px}.qi{display:block;width:100%;text-align:left;margin:0 0 8px;line-height:1.4}dialog button.qi{border-left-width:8px;border-left-style:solid}.qi small{display:block;color:var(--mu);font-weight:500}dialog button.qi.late{border-left-color:#ef4444}dialog button.qi.soon{border-left-color:#facc15}.card.qi{border-left:8px solid #22c55e}.card.qi.late{border-left-color:#ef4444}.card.qi.soon{border-left-color:#facc15}dialog button.qi.ok{border-left-color:#22c55e}dialog button.qi.norm{border-left-color:#22c55e}
+.vh{display:flex;align-items:center;gap:8px;margin-bottom:10px}.vh h3{flex:1;margin:0}.vh small{display:block;color:var(--mu);font-weight:500}.vh .vb{width:auto;margin:0;padding:6px 12px;font-size:13px;white-space:nowrap}
 </style><script>document.addEventListener("gesturestart",e=>e.preventDefault())</script></head><body data-t="teal">
 <header><div class="ttl"><b>CÔNG VIỆC & KPI</b><small id="hu">ĐỘI CÔNG TÁC</small></div><span id="who"></span></header>
 <div id="ptr" aria-hidden="true"><i></i><img alt=""></div>
@@ -129,9 +130,9 @@ body[data-t=light] .card.task.norm,body[data-t=light] .card.task.done{--s:#15803
 
 <section id="p0">
   <div id="warn"></div>
-  <div class="card"><h3>Công việc của tôi <small id="vl" style="color:var(--mu);font-weight:500"></small></h3><div class="stat">
+  <div class="card"><div class="vh"><h3>Công việc của tôi<small id="vl"></small></h3><button type="button" class="g vb" onclick="cycleView()">Toàn bộ</button></div><div class="stat">
    <div class="tap" role="button" tabindex="0" onclick="qdOpen(0)"><b id="s1">0</b><span>Đang thực hiện ›</span></div><div class="tap" role="button" tabindex="0" onclick="qdOpen(2)"><b id="s2">0</b><span>Đã xong ›</span></div><div class="tap" role="button" tabindex="0" onclick="qdOpen(1)"><b id="s3">0</b><span>Quá hạn ›</span></div></div></div>
-  <div class="card hide" id="tc"><h3>Công việc của Đội <small id="tl" style="color:var(--mu);font-weight:500"></small></h3><div class="stat">
+  <div class="card hide" id="tc"><div class="vh"><h3>Công việc của Đội<small id="tl"></small></h3><button type="button" class="g vb" onclick="cycleView()">Toàn bộ</button></div><div class="stat">
    <div class="tap" role="button" tabindex="0" onclick="qdOpen(3)"><b id="t1">0</b><span>Đang thực hiện ›</span></div><div class="tap" role="button" tabindex="0" onclick="qdOpen(5)"><b id="t2">0</b><span>Đã xong ›</span></div><div class="tap" role="button" tabindex="0" onclick="qdOpen(4)"><b id="t3">0</b><span>Quá hạn ›</span></div></div></div>
   <div class="row" style="margin-bottom:8px"><h3 id="hd" style="flex:1;margin:0">Nhiệm vụ chi tiết</h3><button onclick="openTask()">＋ Thêm việc</button></div>
   <div id="list"></div>
@@ -585,6 +586,8 @@ const inView=t=>{const r=viewRange();return !r||!t.due||(t.due>=r.s&&t.due<=r.e)
  vwUi=()=>{const r=viewRange(),h=$("vwh");if(h)h.textContent=r?"Đang xem: "+vwLabel(r)+". Việc không có hạn vẫn luôn hiện.":"Đang xem tất cả nhiệm vụ."};
 async function setView(v){me.kpi={...kd(),view:v};vwUi();render();
  const m=$("vmsg");try{await db.collection("users").doc(me.uid).update({kpi:me.kpi});m.className="ok";m.textContent="Đã lưu."}catch(e){m.className="";m.textContent="Chưa lưu được (đang áp dụng tạm trên máy này): "+e.message}}
+/* Nút trên tab Chính: Toàn bộ -> Theo tháng -> Theo tuần -> Toàn bộ (cùng cài đặt ở tab Cài đặt) */
+const cycleView=()=>setView({month:"week",week:"all"}[kd().view]||"month");
 /* Bảng nhanh: bấm ô "Đang thực hiện"/"Quá hạn" -> danh sách tên việc -> bấm tên để cập nhật bằng đúng thẻ ở tab Chính */
 let qdMode=0,qdId=null,cardFn=null;
 function qdOpen(m){qdMode=m;qdId=null;qdRender();qdlg.showModal()}
@@ -614,7 +617,8 @@ function render(){
  const dd=t=>Math.round((new Date(t.due+"T00:00")-new Date(today()+"T00:00"))/864e5),act=mine.filter(t=>t.status<2&&t.due),lt=act.filter(t=>dd(t)<0).sort((a,b)=>a.due.localeCompare(b.due)),sn=act.filter(t=>dd(t)>=0&&dd(t)<=2).sort((a,b)=>a.due.localeCompare(b.due)),wi=(c,t)=>`<div class="wi ${c}"><b>${esc(t.title)}</b><br><small>Hạn ${dueInfo(t)[1]}</small></div>`;
  $("warn").innerHTML=lt.length||sn.length?`<div class="card warn"><h3>⚠ Cần chú ý</h3>${lt.length?`<div class="lb" style="margin-top:0">Quá hạn (${lt.length})</div>${lt.map(t=>wi("l",t)).join("")}`:""}${sn.length?`<div class="lb">Sắp đến hạn - trong 2 ngày (${sn.length})</div>${sn.map(t=>wi("s",t)).join("")}`:""}</div>`:"";
  $("bdg").textContent=lt.length+sn.length;$("bdg").classList.toggle("hide",!(lt.length+sn.length));
- $("hd").innerHTML="Nhiệm vụ chi tiết ("+vm.length+" việc)"+(vr?` <small style="display:block;color:var(--mu);font-weight:500">${vwLabel(vr)}</small>`:"");$("vl").textContent=vr?"· "+vwLabel(vr):"";
+ $("hd").innerHTML="Nhiệm vụ chi tiết ("+vm.length+" việc)"+(vr?` <small style="display:block;color:var(--mu);font-weight:500">${vwLabel(vr)}</small>`:"");$("vl").textContent=vr?vwLabel(vr):"";
+ $("vwm").value=kd().view||"all";document.querySelectorAll(".vb").forEach(b=>b.textContent={week:"Theo tuần",month:"Theo tháng"}[kd().view]||"Toàn bộ");
  $("s1").textContent=vm.filter(t=>t.status<2).length;$("s2").textContent=vm.filter(t=>t.status==2).length;$("s3").textContent=vm.filter(isLate).length;
  const card=(g,ix)=>{const t=g[0],all=t.gid?tasks.filter(x=>x.gid===t.gid).sort(byOld):g,mem=isLead()?all:g,many=mem.length>1,can=isLead()||t.createdBy===me.uid,p=mem.find(x=>x.status<2)||mem[0],[dc,dt]=dueInfo(p),open=dOpen(t),dn=mem.every(x=>x.status==2),st=dn?"done":(mem.some(isLate)||dc==="late")?"late":dc==="soon"?"soon":"norm",sel=x=>`<select onchange="setStatus('${x.id}',this.value)">${ST.map((y,i)=>`<option value="${i}" ${i==x.status?"selected":""}>${y}</option>`).join("")}</select>`,fin=mem.filter(x=>x.status==2);
   return `<div class="card task ${st}"><div class="sbar">${{late:"⚠ QUÁ HẠN",soon:"⏰ SẮP ĐẾN HẠN",norm:"● BÌNH THƯỜNG",done:"✓ ĐÃ XONG"}[st]}</div><div class="t"><span class="no">${NO.get(t.id)||ix+1}</span>${esc(t.title)} ${grpTag(t)}${t.priority?'<span class="cao">● Ưu tiên cao</span>':""}</div>
@@ -630,7 +634,7 @@ function render(){
  if(!$("p1").classList.contains("hide")||!$("p3").classList.contains("hide"))renderStats();
  if(!$("p4").classList.contains("hide"))kpiSum();
  $("tc").classList.toggle("hide",!isLead());
- if(isLead()){teamSets().forEach((l,i)=>$(["t1","t3","t2"][i]).textContent=l.length);$("tl").textContent=vr?"· "+vwLabel(vr):""}
+ if(isLead()){teamSets().forEach((l,i)=>$(["t1","t3","t2"][i]).textContent=l.length);$("tl").textContent=vr?vwLabel(vr):""}
  if(isLead())warnTeam("warn",1e9); // chỉ huy: bảng nhắc đầu tab Chính là của cả đội
  cardFn=card;if(qdlg.open)qdRender();
 }
