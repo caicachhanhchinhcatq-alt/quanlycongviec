@@ -93,6 +93,24 @@ input[type=date],input[type=month]{cursor:pointer}
 #ptr{position:fixed;left:50%;top:0;z-index:4;width:46px;height:46px;margin-left:-23px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--bd);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 0 16px rgba(0,0,0,.35);opacity:0;pointer-events:none;transform:translateY(-60px)}#ptr.sn{transition:transform .25s ease,opacity .25s ease}
 #ptr img{width:30px;height:auto;filter:drop-shadow(0 0 6px var(--ac))}#ptr i{position:absolute;inset:-1px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--ac)}#ptr.go i{animation:bs .9s linear infinite}#ptr.go img{animation:bp 1.2s ease-in-out infinite}#ptr.er i{border-color:#f87171}
 #tb th .sb{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:auto;margin:0 0 0 6px;padding:2px 5px;line-height:.85;font-size:9px;border-radius:6px;vertical-align:middle;background:var(--inb);color:var(--mu)}#tb th .sb .on{color:var(--ac)}
+/* Màu trạng thái thẻ việc: quá hạn đỏ, sắp đến hạn (trong 2 ngày) vàng, bình thường xanh, đã xong xanh nhạt */
+.task{border-left-width:8px}
+.task.norm{border-left-color:#4ade80;background:linear-gradient(90deg,rgba(74,222,128,.12),transparent 60%),var(--card)}
+.task.soon{border-color:rgba(251,191,36,.55);border-left-color:#fbbf24;background:linear-gradient(90deg,rgba(251,191,36,.18),transparent 62%),var(--card)}
+.task.late{border-color:rgba(248,113,113,.6);border-left-color:#f87171;background:linear-gradient(90deg,rgba(248,113,113,.2),transparent 62%),var(--card)}
+.task.done{border-left-color:#4ade80;opacity:.8}
+.task.norm .no{border-color:#4ade80;color:#4ade80}.task.soon .no{border-color:#fbbf24;color:#fbbf24}.task.late .no{border-color:#f87171;color:#f87171}.task.done .no{border-color:#4ade80;color:#4ade80}
+.stc{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;margin-left:4px;vertical-align:2px;white-space:nowrap}
+.stc.late{background:rgba(248,113,113,.2);color:#fca5a5;border:1px solid #f87171}.stc.soon{background:rgba(251,191,36,.18);color:#fcd34d;border:1px solid #fbbf24}
+body[data-t=light] .task.norm .no,body[data-t=light] .task.done .no{border-color:#15803d;color:#15803d}body[data-t=light] .task.soon .no{border-color:#b45309;color:#b45309}body[data-t=light] .task.late .no{border-color:#b91c1c;color:#b91c1c}
+body[data-t=light] .stc.late{color:#b91c1c}body[data-t=light] .stc.soon{color:#92400e}
+/* Tăng độ rõ màu trạng thái: viền cả thẻ, nền nhuộm, dải tiêu đề màu đặc */
+.card.task{--s:#22c55e;--on:#04210f;border:2px solid var(--s);background:linear-gradient(color-mix(in srgb,var(--s) 16%,transparent),color-mix(in srgb,var(--s) 16%,transparent)),var(--card);overflow:hidden}
+.card.task.soon{--s:#facc15;--on:#231a00}.card.task.late{--s:#ef4444;--on:#fff}
+.card.task.done{opacity:.75}
+.card.task .sbar{margin:-14px -14px 12px;padding:6px 14px;background:var(--s);color:var(--on);font-size:14px;font-weight:800}
+body[data-t] .card.task .no{border-color:var(--s);background:var(--s);color:var(--on)}
+body[data-t=light] .card.task.norm,body[data-t=light] .card.task.done{--s:#15803d;--on:#fff}body[data-t=light] .card.task.late{--s:#dc2626}
 </style><script>document.addEventListener("gesturestart",e=>e.preventDefault())</script></head><body data-t="teal">
 <header><div class="ttl"><b>CÔNG VIỆC & KPI</b><small id="hu">ĐỘI CÔNG TÁC</small></div><span id="who"></span></header>
 <div id="ptr" aria-hidden="true"><i></i><img alt=""></div>
@@ -110,7 +128,7 @@ input[type=date],input[type=month]{cursor:pointer}
 
 <section id="p0">
   <div id="warn"></div>
-  <div class="card"><h3>Công việc của tôi</h3><div class="stat">
+  <div class="card"><h3>Công việc của tôi <small id="vl" style="color:var(--mu);font-weight:500"></small></h3><div class="stat">
    <div><b id="s1">0</b><span>Đang thực hiện</span></div><div><b id="s2">0</b><span>Đã xong</span></div><div><b id="s3">0</b><span>Quá hạn</span></div></div></div>
   <div class="row" style="margin-bottom:8px"><h3 id="hd" style="flex:1;margin:0">Nhiệm vụ chi tiết</h3><button onclick="openTask()">＋ Thêm việc</button></div>
   <div id="list"></div>
@@ -181,6 +199,10 @@ input[type=date],input[type=month]{cursor:pointer}
    <div id="vout" class="hide"><label class="lb">Khóa riêng - tên secret: VAPID_PRIVATE_KEY (chỉ hiện lần này)</label><textarea id="vpk" rows="3" readonly></textarea><button onclick="copyVpk()">Sao chép khóa riêng</button></div></div>
   <div class="card"><h3>Ảnh đại diện</h3><div class="avs" id="avs"></div></div>
   <div class="card"><h3>Hiển thị nhiệm vụ ở tab Chính</h3>
+   <label class="lb" style="margin-top:0">Xem nhiệm vụ theo</label>
+   <select id="vwm" onchange="setView(this.value)"><option value="all">Tất cả</option><option value="week">Theo tuần (thứ 5 tuần trước → thứ 4 tuần này)</option><option value="month">Theo tháng (ngày 15 tháng trước → 14 tháng này)</option></select>
+   <p id="vwh" style="font-size:13px;margin:6px 0 0"></p>
+   <p style="font-size:13px;color:var(--mu);margin:6px 0 12px">Áp dụng cho danh sách việc và số liệu "Công việc của tôi" (đang thực hiện, đã xong, quá hạn), tính theo hạn hoàn thành. Khung "Cần chú ý" luôn hiện đủ. Lưu theo tài khoản, dùng cho mọi thiết bị. <span id="vmsg"></span></p>
    <label style="display:flex;gap:8px;align-items:center"><input id="dopen" type="checkbox" style="width:auto;margin:0" onchange="ls('descOpen',this.checked?'1':'0');dTog.clear();render()"> Mặc định hiện nội dung chi tiết</label>
    <p style="font-size:13px;color:var(--mu);margin:8px 0 0">Tắt: thu gọn, mỗi việc chỉ hiện tên, hạn, người thực hiện, tình trạng, người giao, điểm KPI; bấm “Xem nội dung chi tiết” để mở từng việc. Cài riêng cho thiết bị này.</p></div>
   <div class="card"><h3>Đổi mật khẩu</h3>
@@ -548,23 +570,34 @@ const dTog=new Set(),dOpen=t=>(ls("descOpen")==="1")!==dTog.has(t.id),byOld=(a,b
 function togDs(id){dTog.has(id)?dTog.delete(id):dTog.add(id);const e=$("ds_"+id),o=dOpen({id});if(!e)return;e.style.display=o?"":"none";$("db_"+id).textContent=o?"Thu gọn nội dung":"Xem nội dung chi tiết"}
 const delTasks=ids=>{if(!confirm(ids.length>1?"Xóa công việc này (giao chung "+ids.length+" người)?":"Xóa công việc này?"))return;wait(1,"Đang xóa...");const bt=db.batch();ids.forEach(i=>bt.delete(db.collection("tasks").doc(i)));return bt.commit().finally(()=>wait(0))};
 $("dopen").checked=ls("descOpen")==="1";
+/* Xem nhiệm vụ tab Chính: all = tất cả; week = thứ 5 tuần trước → thứ 4 tuần này; month = kỳ 15 → 14 chứa hôm nay. Lọc theo hạn; việc không có hạn luôn hiện. */
+function viewRange(){const v=kd().view||"all";if(v!=="week"&&v!=="month")return null;
+ const d=new Date(today()+"T00:00:00Z"),f=x=>x.toISOString().slice(0,10);
+ if(v==="week"){const s=new Date(d);s.setUTCDate(d.getUTCDate()-(d.getUTCDay()+3)%7);const e=new Date(s);e.setUTCDate(s.getUTCDate()+6);return{v,s:f(s),e:f(e)}}
+ const y=d.getUTCFullYear(),m=d.getUTCDate()>=15?d.getUTCMonth():d.getUTCMonth()-1;
+ return{v,s:f(new Date(Date.UTC(y,m,15))),e:f(new Date(Date.UTC(y,m+1,14)))}}
+const inView=t=>{const r=viewRange();return !r||!t.due||(t.due>=r.s&&t.due<=r.e)},
+ vwLabel=r=>(r.v==="week"?"Tuần ":"Kỳ ")+vn(r.s).slice(0,5)+" → "+vn(r.e).slice(0,5),
+ vwUi=()=>{const r=viewRange(),h=$("vwh");if(h)h.textContent=r?"Đang xem: "+vwLabel(r)+". Việc không có hạn vẫn luôn hiện.":"Đang xem tất cả nhiệm vụ."};
+async function setView(v){me.kpi={...kd(),view:v};vwUi();render();
+ const m=$("vmsg");try{await db.collection("users").doc(me.uid).update({kpi:me.kpi});m.className="ok";m.textContent="Đã lưu."}catch(e){m.className="";m.textContent="Chưa lưu được (đang áp dụng tạm trên máy này): "+e.message}}
 function render(){
- const mine=tasks.filter(t=>t.assignee===me.uid).sort(byNew);
+ const mine=tasks.filter(t=>t.assignee===me.uid).sort(byNew),vr=viewRange(),vm=mine.filter(inView);
  const dd=t=>Math.round((new Date(t.due+"T00:00")-new Date(today()+"T00:00"))/864e5),act=mine.filter(t=>t.status<2&&t.due),lt=act.filter(t=>dd(t)<0).sort((a,b)=>a.due.localeCompare(b.due)),sn=act.filter(t=>dd(t)>=0&&dd(t)<=2).sort((a,b)=>a.due.localeCompare(b.due)),wi=(c,t)=>`<div class="wi ${c}"><b>${esc(t.title)}</b><br><small>Hạn ${dueInfo(t)[1]}</small></div>`;
  $("warn").innerHTML=lt.length||sn.length?`<div class="card warn"><h3>⚠ Cần chú ý</h3>${lt.length?`<div class="lb" style="margin-top:0">Quá hạn (${lt.length})</div>${lt.map(t=>wi("l",t)).join("")}`:""}${sn.length?`<div class="lb">Sắp đến hạn - trong 2 ngày (${sn.length})</div>${sn.map(t=>wi("s",t)).join("")}`:""}</div>`:"";
  $("bdg").textContent=lt.length+sn.length;$("bdg").classList.toggle("hide",!(lt.length+sn.length));
- $("hd").textContent="Nhiệm vụ chi tiết ("+mine.length+" việc)";
- $("s1").textContent=mine.filter(t=>t.status<2).length;$("s2").textContent=mine.filter(t=>t.status==2).length;$("s3").textContent=mine.filter(isLate).length;
- const card=(g,ix)=>{const t=g[0],all=t.gid?tasks.filter(x=>x.gid===t.gid).sort(byOld):g,mem=isLead()?all:g,many=mem.length>1,can=isLead()||t.createdBy===me.uid,p=mem.find(x=>x.status<2)||mem[0],[dc,dt]=dueInfo(p),open=dOpen(t),dn=mem.every(x=>x.status==2),sel=x=>`<select onchange="setStatus('${x.id}',this.value)">${ST.map((y,i)=>`<option value="${i}" ${i==x.status?"selected":""}>${y}</option>`).join("")}</select>`,fin=mem.filter(x=>x.status==2);
-  return `<div class="card task ${mem.some(isLate)?"late":""} ${dn?"done":""}"><div class="t"><span class="no">${NO.get(t.id)||ix+1}</span>${esc(t.title)} ${grpTag(t)}${t.priority?'<span class="cao">● Ưu tiên cao</span>':""}</div>
+ $("hd").innerHTML="Nhiệm vụ chi tiết ("+vm.length+" việc)"+(vr?` <small style="color:var(--mu);font-weight:500">· ${vwLabel(vr)}</small>`:"");$("vl").textContent=vr?"· "+vwLabel(vr):"";
+ $("s1").textContent=vm.filter(t=>t.status<2).length;$("s2").textContent=vm.filter(t=>t.status==2).length;$("s3").textContent=vm.filter(isLate).length;
+ const card=(g,ix)=>{const t=g[0],all=t.gid?tasks.filter(x=>x.gid===t.gid).sort(byOld):g,mem=isLead()?all:g,many=mem.length>1,can=isLead()||t.createdBy===me.uid,p=mem.find(x=>x.status<2)||mem[0],[dc,dt]=dueInfo(p),open=dOpen(t),dn=mem.every(x=>x.status==2),st=dn?"done":(mem.some(isLate)||dc==="late")?"late":dc==="soon"?"soon":"norm",sel=x=>`<select onchange="setStatus('${x.id}',this.value)">${ST.map((y,i)=>`<option value="${i}" ${i==x.status?"selected":""}>${y}</option>`).join("")}</select>`,fin=mem.filter(x=>x.status==2);
+  return `<div class="card task ${st}"><div class="sbar">${{late:"⚠ QUÁ HẠN",soon:"⏰ SẮP ĐẾN HẠN",norm:"● BÌNH THƯỜNG",done:"✓ ĐÃ XONG"}[st]}</div><div class="t"><span class="no">${NO.get(t.id)||ix+1}</span>${esc(t.title)} ${grpTag(t)}${t.priority?'<span class="cao">● Ưu tiên cao</span>':""}</div>
   ${t.desc?`<div class="ds" id="ds_${t.id}" style="${open?"":"display:none"}">${esc(t.desc)}</div>`:""}
   <div class="grid"><div class="f ${dc}"><label>Hạn hoàn thành</label><div class="v">${dt}</div></div>
   <div class="f"><label>Người thực hiện</label><div class="v">${all.map(x=>esc(name(x.assignee))).join(", ")}</div></div>
   ${many?`<div class="f" style="grid-column:1/-1"><label>Tình trạng</label>${mem.map(x=>`<div class="row" style="align-items:center;margin:4px 0"><span style="flex:1">${esc(name(x.assignee))}</span>${sel(x)}</div>`).join("")}</div>`:`<div class="f s${t.status}"><label>Tình trạng</label>${sel(t)}</div>`}
   ${t.createdBy&&all.some(x=>x.assignee!==t.createdBy)?`<div class="f"><label>Người giao</label><div class="v">${esc(name(t.createdBy))}</div></div>`:""}${kpiCell(t)}${fin.length?`<div class="f ok" style="grid-column:1/-1"><label>Kết quả</label><div class="v" style="font-weight:500;white-space:pre-wrap">${fin.map(x=>(many?esc(name(x.assignee))+": ":"")+(x.result?esc(x.result):"Chưa ghi kết quả")).join("\n")}</div></div>`:""}</div>
   <div class="row" style="margin-top:10px;justify-content:flex-end">${t.desc?`<button class="g s" id="db_${t.id}" onclick="togDs('${t.id}')">${open?"Thu gọn nội dung":"Xem nội dung chi tiết"}</button>`:""}${fin.map(x=>`<button class="g s" onclick="openResult('${x.id}')">${x.result?"Sửa kết quả":"Ghi kết quả"}${many?" – "+esc(name(x.assignee)):""}</button>`).join("")}${can?`<button class="g s" onclick="openTask('${t.id}')">Sửa</button><button class="d" onclick="delTasks(${JSON.stringify(all.map(x=>x.id)).replace(/"/g,"&quot;")})">Xóa</button>`:""}</div></div>`};
- let G=grp(mine);NO=numOf(G.map(g=>g[0]));$("list").innerHTML=G.map(card).join("")||'<div class="card">Bạn chưa có công việc. Bấm “Thêm việc” để bắt đầu.</div>';
- const gv=isLead()?tasks.filter(t=>t.createdBy===me.uid&&t.assignee!==me.uid&&!(t.gid&&mine.some(m=>m.gid===t.gid))).sort(byNew):[];
+ let G=grp(vm);NO=numOf(G.map(g=>g[0]));$("list").innerHTML=G.map(card).join("")||(mine.length&&vr?'<div class="card">Không có việc nào có hạn trong '+vwLabel(vr)+'. Đổi cách xem ở Cài đặt nếu cần.</div>':'<div class="card">Bạn chưa có công việc. Bấm “Thêm việc” để bắt đầu.</div>');
+ const gv=isLead()?tasks.filter(t=>t.createdBy===me.uid&&t.assignee!==me.uid&&!(t.gid&&mine.some(m=>m.gid===t.gid))&&inView(t)).sort(byNew):[];
  G=grp(gv);NO=numOf(G.map(g=>g[0]));$("given").innerHTML=G.length?`<h3 style="margin:18px 0 8px">Việc tôi đã giao cho người khác (${G.length} việc)</h3>`+G.map(card).join(""):"";
  if(!$("p1").classList.contains("hide")||!$("p3").classList.contains("hide"))renderStats();
  if(!$("p4").classList.contains("hide"))kpiSum();
@@ -660,7 +693,7 @@ function rPrev(){const t=tasks.find(x=>x.id===resId);if(!t)return;const dd=$("rd
  $("rp").classList.toggle("hide",!early);$("rl").classList.toggle("hide",!lt);$("rj").classList.toggle("hide",!((early&&+pc>100)||ob));
  const k=kpiOf({...t,status:2,edits:+$("re").value||0,doneDate:dd,pace:pc,objLate:ob});
  $("rk").innerHTML=k?`Điểm giao <b>${k.g}</b> · Số lượng <b>${f2(k.a)}</b> · Chất lượng <b>${f2(k.b)}</b> · Tiến độ <b>${f2(k.c)}</b> (${ob?"chậm do khách quan, tính 100%":k.late>0?"chậm "+k.late+" ngày, tính "+Math.round(k.rc*100)+"%":k.early?"hoàn thành sớm hạn, tính "+Math.round(k.rc*100)+"%":"đúng hạn, tính 100%"})`:"Việc này chưa chọn cấp giao nhiệm vụ nên chưa tính điểm KPI (bấm Sửa để chọn)."}
-function kdRender(){const k=kd();$("sp").value=(k.prods||[]).join("\n");ldSet("sd","sdx",k.leader);$("sl").innerHTML=lvOptions();$("sl").value=k.level;
+function kdRender(){const k=kd();$("vwm").value=k.view||"all";vwUi();$("sp").value=(k.prods||[]).join("\n");ldSet("sd","sdx",k.leader);$("sl").innerHTML=lvOptions();$("sl").value=k.level;
  $("sf").innerHTML=(k.fav||[]).filter(c=>LVM[c]).map(c=>`<span class="tag">${c} <b style="cursor:pointer" onclick="favDel('${c}')">×</b></span>`).join(" ")||"<small>Chưa có</small>";
  $("sa").innerHTML='<option value="">＋ Thêm cấp hay dùng…</option>'+LV.map(x=>`<option value="${x[0]}">${esc(lvLabel(x[0]))}</option>`).join("")}
 async function kdSave(p){const m=$("kmsg");try{await db.collection("users").doc(me.uid).update({kpi:{...kd(),...p}});m.className="ok";m.textContent="Đã lưu."}catch(e){m.className="";m.textContent="Chưa lưu được: "+e.message}}
@@ -879,7 +912,7 @@ auth.onAuthStateChanged(async u=>{
  db.collection("config").doc("push").get().then(x=>{pushKey=x.exists&&x.data().vapid||"";vstTxt();pushStat()}).catch(()=>{});
  db.collection("config").doc("leaders").get().then(x=>{const l=x.exists&&x.data().list;if(Array.isArray(l)&&l.length){LEADERS=l}ldList()}).catch(()=>{});
  const hdr=()=>{$("who").innerHTML=`<span class="av">${me.avatar||"👤"}</span><span>${esc(me.name)} · ${R[me.role]} ▾</span><div id="mn" class="menu hide"><button onclick="tab(2);$('mn').classList.add('hide')">⚙️ Cài đặt</button><button onclick="auth.signOut()">🚪 Đăng xuất</button></div>`;$("who").onclick=e=>{if(!e.target.closest("#mn"))$("mn").classList.toggle("hide")}};hdr();
- unsub.push(db.collection("users").doc(u.uid).onSnapshot(s=>{if(s.exists){me={uid:u.uid,...s.data()};hdr();fillUsers();kdRender();unitUi()}}));
+ unsub.push(db.collection("users").doc(u.uid).onSnapshot(s=>{if(s.exists){me={uid:u.uid,...s.data()};hdr();fillUsers();kdRender();unitUi();render()}}));
  unsub.push(db.collection("users").onSnapshot(s=>{users=s.docs.map(x=>({id:x.id,...x.data()}));fillUsers();render()}));
  unsub.push(db.collection("tasks").onSnapshot(s=>{tasks=s.docs.map(x=>({id:x.id,...x.data()}));render()}));
 });
